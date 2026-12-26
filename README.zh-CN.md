@@ -6,7 +6,9 @@
 
 ## 一条命令体验
 
-在仓库根目录准备 Python 3.10 或以上版本。演示不需要安装第三方包、登录账号或配置模型。
+**[下载 Python 安装包](https://github.com/FLXOHVE/evidence-test-workbench/releases/download/v0.2.0/evidence_test_workbench-0.2.0-py3-none-any.whl)** · [用例设计 Skill](https://github.com/FLXOHVE/evidence-test-workbench/releases/download/v0.2.0/evidence-case-design.zip) · [安装步骤和校验和](https://github.com/FLXOHVE/evidence-test-workbench/releases/tag/v0.2.0)
+
+使用 Python 3.10 或以上版本，在源码根目录或安装 wheel 后运行。演示不需要安装额外依赖、登录账号或配置模型。
 
 ```sh
 python -m evidence_test_workbench demo --output demo-output

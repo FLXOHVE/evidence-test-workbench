@@ -6,7 +6,9 @@
 
 ## Try it offline
 
-From this repository with Python 3.10 or later, run one command. No account, API key or package installation is required.
+**[Download the Python wheel](https://github.com/FLXOHVE/evidence-test-workbench/releases/download/v0.2.0/evidence_test_workbench-0.2.0-py3-none-any.whl)** · [Case design skill](https://github.com/FLXOHVE/evidence-test-workbench/releases/download/v0.2.0/evidence-case-design.zip) · [Installation and checksums](https://github.com/FLXOHVE/evidence-test-workbench/releases/tag/v0.2.0)
+
+With Python 3.10 or later, run this from a source checkout or after installing the wheel. The source checkout needs no package installation. No account or API key is required.
 
 ```sh
 python -m evidence_test_workbench demo --output demo-output
