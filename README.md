@@ -1,68 +1,75 @@
 # Evidence Test Workbench
 
-**Design traceable test cases with an agent skill, then optionally compile explicit contracts into reviewable drafts.**
+**A requirement changed. Which tests need another look?** Generate test drafts with source excerpts and stable IDs, compare revisions and keep unanswered questions visible.
 
-[中文说明](README.zh-CN.md) · [Example output](docs/example-output.md) · [Design](docs/design.md) · [Publication status](docs/publication.md)
+[中文](README.zh-CN.md) · [Sample cases](docs/example-output.md) · [Case design skill](skills/evidence-case-design/SKILL.md) · [Run reviewed cases](https://github.com/FLXOHVE/case-to-automation) · [CI](https://github.com/FLXOHVE/evidence-test-workbench/actions)
 
-Requirements often leave questions unanswered. This tool keeps those gaps visible while expanding the behavior that is actually specified into test cases with stable IDs and traceable claims.
+## Try it offline
 
-This repository contains a [generic case-design skill](skills/evidence-case-design/SKILL.md) and a small offline compiler extracted from a larger requirements-to-testing workbench. It uses Python's standard library, synthetic examples, and no accounts or hardware. The Python compiler does **not** interpret natural-language requirements or call an LLM; a person or an agent following the skill authors the structured contract.
-
-## Use the case-design skill
-
-Copy `skills/evidence-case-design/` into your coding agent's supported skill directory. Supply requirements and the desired scope. The skill guides evidence gathering, boundary and state analysis, observable expectations and unresolved questions. It can produce Markdown drafts without the compiler; it does not include an AI model or a hosted service.
-
-To export the portable skill, including its synthetic example and license:
-
-```sh
-python tools/package_skill.py --output dist/evidence-case-design.zip
-```
-
-Use a new archive path for each export. General AI-generated case quality still requires independent evaluation against your requirements.
-
-## Try the offline compiler
-
-Python 3.10 or newer, from the repository directory:
+From this repository with Python 3.10 or later, run one command. No account, API key or package installation is required.
 
 ```sh
 python -m evidence_test_workbench demo --output demo-output
-python -m unittest discover -s tests -v
 ```
 
-Open `demo-output/cases.md` to inspect the draft cases and `demo-output/summary.json` for the compilation summary. All cases remain **unexecuted**, and independent review remains pending.
+Open **`demo-output/review.html`** and expand **Source evidence** under any case. The [sample requirements](evidence_test_workbench/data/requirements.md) yield four drafts. The request to synchronize archived tasks stays unresolved because R5 supplies no rule for it.
 
-The synthetic task-list example includes filter variants and an archive action. Its external-sync behavior is deliberately unspecified: the compiler should expose a gap, not invent a synchronization rule.
+![Offline review showing a deferred rule and the original source excerpts behind the All filter](docs/review.png)
 
-To compile your own explicit contract:
+## Change one rule without changing the case ID
+
+The product owner now wants archived tasks to show a **Restorable** badge. The [fictional amendment](examples/revise_archive.py) changes R3 and the expected observation. After the first demo, run these commands.
 
 ```sh
-python -m evidence_test_workbench compile demo-output/contract.json --output build/my-cases --phase core
+python examples/revise_archive.py
+python -m evidence_test_workbench compile build/revised.json --output build/after
+python -m evidence_test_workbench compare demo-output/handoff.json build/after/handoff.json --output build/changes
 ```
 
-Use a new output directory for each run. A successful compile means artifacts were produced; it does not mean the product passed testing or the requirements are complete.
+Open **`build/changes/changes.html`**. One of four cases needs review. Its ID stayed the same. A test that only checks list membership would miss the new badge. [Comparison rules](docs/design.md)
 
-## What to inspect
+![The same archive case before and after adding a required badge](docs/changes.png)
 
-- **Traceability:** generated cases carry source-claim and coverage-obligation IDs.
-- **Stable identity:** changing a title or reordering explicit variants should not create new logical case IDs.
-- **Explicit expectations:** missing or unconfirmed expectations stay visible as gaps.
-- **Core and coupling:** unresolved dependent behavior stays in a backlog; mandatory core prerequisites cannot be silently deferred.
-- **Native Python core:** the compiler can be embedded in another service without a hosted AI runtime.
+## Try to break the example
 
-```mermaid
-flowchart LR
-    A[Requirements read by a person or upstream agent] --> B[Explicit behavior contract]
-    B --> C[Contract compiler]
-    C --> D[Draft cases with traceable IDs]
-    C --> E[Unresolved gaps and coupling backlog]
-    D --> F[Independent review]
-    F --> G[Execution in a separate test system]
+1. Copy `demo-output/contract.json` and change the filter claim's `semantic_status` from `confirmed` to `proposal`.
+2. Save the edited copy as `changed.json` and run the command below.
+3. Inspect `build/revised/review.html`. The three filter variants disappear from the draft list. The unrelated archive draft stays visible, together with the gaps.
+
+```sh
+python -m evidence_test_workbench compile changed.json --output build/revised
 ```
 
-The generic skill, compiler and local artifact export are included here. The full source project's source ingestion, approval lifecycle, requirement-change tracking, spreadsheet export, Jira integration, web console, and vehicle execution are outside this extracted package.
+Use a fresh output directory each time to keep previous results intact. [Contract example](evidence_test_workbench/data/task-list.contract.json) · [Design and limitations](docs/design.md)
 
-## Development
+## Take one case all the way to a failing assertion
 
-The test suite uses synthetic inputs and runs offline. GitHub Actions configuration is included; a local passing run is not a claim that hosted CI has already run.
+R3 requires an archived task to **disappear from the default list and remain in the archive**. The compiler keeps both observations in `TASK-e62daab2a5e6f8a8`. The companion example deliberately breaks only the first observation.
 
-The extraction and any modifications are recorded in the source provenance manifest. Original project code is distributed under the [MIT License](LICENSE), following the author's ownership confirmation. See [publication scope](docs/publication.md).
+With [Case to Automation](https://github.com/FLXOHVE/case-to-automation) cloned alongside this repository, run the following from here after the demo.
+
+```sh
+python ../case-to-automation/tools/demo.py --handoff demo-output/handoff.json --output build/proof
+```
+
+Open `build/proof/report.html`. Follow the case ID into the failed native test, its XML and its log. The companion ships a reviewed mapping for the unchanged synthetic example. Changing the expected result invalidates that mapping, even if the case ID stays the same.
+
+| Output | What you can inspect |
+|---|---|
+| `review.html` and `cases.md` | Steps, expected results, evidence and unresolved work |
+| `handoff.json` | Versioned draft for review, with referenced claims, scope and case IDs |
+| `cases.json` and `summary.json` | Full expansion, generation issues and counts |
+| `contract.json` | Input used to reproduce the drafts |
+
+## Bring your own requirements
+
+A human or an agent using the [portable skill](skills/evidence-case-design/SKILL.md) interprets the source material. The skill can produce a Markdown review independently. The Python compiler takes an **explicit structured contract** and expands it offline. It never calls an LLM, approves requirements or executes product tests. Source truth, expected behavior and completeness still require review.
+
+```sh
+python -m unittest discover -s tests -v
+python tools/package_skill.py --output dist/evidence-case-design.zip
+```
+
+Found a missing boundary? Submit a minimal fictional contract with the expected case or gap and the actual output. Keep private requirements out of public issues.
+
+[MIT license](LICENSE) · [Publication scope](docs/publication.md) · [Source provenance](SOURCE_PROVENANCE.json)

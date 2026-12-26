@@ -13,13 +13,21 @@ The compiler can check structural consistency. It cannot establish that a cited 
 3. Coverage obligations identify what the design needs to check.
 4. Recipes reference behavior paths and preparations; explicit variants bind their parameters.
 5. The compiler emits draft cases, scoped model data, tasks, and deferred obligations.
-6. The CLI exports readable Markdown and JSON without invoking a test runner or external system.
+6. The CLI exports Markdown, JSON and a local HTML review without invoking a test runner or external system.
 
 ## Identity and change
 
 Case identity is based on namespace, recipe ID, and variant ID. It is intentionally independent of presentation titles. Stable identity helps downstream tools relate revisions; it does not justify carrying a previous execution result across a behavior change. That execution-history policy belongs to the full workbench and is outside this package.
 
 ## Honest result handling
+
+### What a revision affects
+
+The v1 draft in `handoff.json` retains the target, phase, cases, referenced claims (including exact-text references), deferred obligations, open questions, scope gaps and generation issues. It excludes run times and approval flags. The companion project reviews and binds this entire content separately.
+
+The `compare` command joins two v1 exports by case ID. It flags changed fields and edits to referenced claims, including claims shared by several cases. A new ID counts as an addition and the displaced one as a removal. A different target or phase flags every retained case. Scope changes appear separately even if no case text changed. `impact.json` records the exact IDs. The HTML highlights steps and source excerpts. Compare the original files for details of other fields.
+
+The comparison uses structured equality. Wording, order and evidence edits can trigger review, while a missing rule in both inputs remains invisible. Whole-draft review covers even changes that leave individual steps intact. An unchanged ID never grants approval or carries an old verdict into a new run.
 
 Missing product behavior must remain a rule gap. Missing preparation or observation methods are implementation gaps. Mandatory prerequisites must not be hidden in a deferred phase. Draft cases are unexecuted, and compilation cannot confer independent approval.
 

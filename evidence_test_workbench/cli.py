@@ -8,6 +8,8 @@ from pathlib import Path
 import sys
 
 from .module_generation import compile_module
+from .handoff import handoff, review_page
+from .impact import compare_files
 
 
 def demo_contract():
@@ -50,10 +52,14 @@ def render_markdown(result):
 
 def write_outputs(output, contract, result, *, synthetic=False):
     # Never silently overwrite a previous report or a user's data directory.
+    draft = handoff(result)
+    review = review_page(draft)
     output.mkdir(parents=True, exist_ok=False)
-    for name, value in (("contract.json", contract), ("cases.json", result), ("summary.json", result["summary"])):
+    for name, value in (("contract.json", contract), ("cases.json", result), ("summary.json", result["summary"]),
+                        ("handoff.json", draft)):
         (output / name).write_text(json.dumps(value, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
     (output / "cases.md").write_text(render_markdown(result), encoding="utf-8")
+    (output / "review.html").write_text(review, encoding="utf-8")
     if synthetic:
         (output / "requirements.md").write_text(files("evidence_test_workbench").joinpath("data/requirements.md").read_text(encoding="utf-8"), encoding="utf-8")
 
@@ -61,6 +67,10 @@ def write_outputs(output, contract, result, *, synthetic=False):
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Compile evidence-linked drafts offline; never approve or execute tests.")
     commands = parser.add_subparsers(dest="command", required=True)
+    diff = commands.add_parser("compare", help="Find draft cases affected by a change in requirements or evidence.")
+    diff.add_argument("before", type=Path, help="Earlier v1 handoff.json")
+    diff.add_argument("after", type=Path, help="New v1 handoff.json")
+    diff.add_argument("--output", type=Path, default=Path("build/changes"), help="New output folder")
     demo = commands.add_parser("demo", help="Replay a small public synthetic task-list fixture.")
     compile_parser = commands.add_parser("compile", help="Compile an explicit behavior contract JSON file.")
     compile_parser.add_argument("contract", type=Path)
@@ -70,6 +80,10 @@ def main(argv=None):
         command.add_argument("--phase", choices=("core", "coupling"), default="core")
     args = parser.parse_args(argv)
     try:
+        if args.command == "compare":
+            summary = compare_files(args.before, args.after, args.output)
+            print(json.dumps({"output": str(args.output.resolve()), **summary}, ensure_ascii=True, indent=2))
+            return 0
         contract = demo_contract() if args.command == "demo" else json.loads(args.contract.read_text(encoding="utf-8-sig"))
         catalog = json.loads(args.catalog.read_text(encoding="utf-8-sig")) if getattr(args, "catalog", None) else None
         result = compile_module(contract, phase=args.phase, catalog=catalog)

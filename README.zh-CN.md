@@ -1,52 +1,64 @@
-# Evidence Test Workbench：AI 用例设计 Skill 与离线编译器
+# Evidence Test Workbench
 
-从需求设计有来源依据的用例草稿，保留歧义与覆盖缺口；可选编译器再把**明确的行为契约**展开成可评审的测试用例。
+**改了一条需求，哪些用例需要重审？** 对照两版预期，定位引用这条需求的用例。每条都能回到编写者提供的原文，依据不足的规则单列。
 
-这是从已有测试工作台提取的独立核心，适合作为测试开发、质量工程或 AI 工程作品集。只需要 Python 3.10+，不需要车辆、公司账号、API Key 或第三方运行依赖。
+[English](README.md) · [示例用例](docs/example-output.md) · [用例设计 Skill](skills/evidence-case-design/SKILL.md) · [下游自动化项目](https://github.com/FLXOHVE/case-to-automation)
 
-可以先看[实际生成的演示结果](docs/example-output.md)。
+## 一条命令体验
 
-## 使用 AI 用例设计 Skill
-
-把 [skills/evidence-case-design/](skills/evidence-case-design/SKILL.md) 整个目录安装到编码代理支持的技能目录，提供需求材料与范围。Skill 指导代理分析需求、边界、状态与可观察预期，不依赖 STRUTT 业务平台；仅安装 Skill 也可以输出 Markdown 用例。模型由使用者的代理提供。
-
-```sh
-python tools/package_skill.py --output dist/evidence-case-design.zip
-```
-
-打包包含技能、虚构样例和许可证，使用新的输出路径。下面的离线演示验证编译器，不代替对 AI 用例设计质量的独立评测。
-
-## 一分钟运行编译器
-
-在仓库目录执行：
+在仓库根目录准备 Python 3.10 或以上版本。演示不需要安装第三方包、登录账号或配置模型。
 
 ```sh
 python -m evidence_test_workbench demo --output demo-output
-python -m unittest discover -s tests -v
 ```
 
-打开 `demo-output/cases.md` 查看用例草稿，`summary.json` 查看编译结果。`contract.json` 是本次使用的虚构输入，可修改后重新编译：
+打开 **`demo-output/review.html`**。点击用例下的 **Source evidence** 展开证据。[演示需求](evidence_test_workbench/data/requirements.md)会生成 4 条待审用例。R5 未说明归档后的外部同步行为，审阅页会把它保留为待确认项。
+
+![审阅页展示同步规则缺口和筛选用例的需求依据](docs/review.png)
+
+## 试试需求变更
+
+假设产品要求归档条目额外显示“可恢复”标记。运行完上面的演示，再执行以下三行。
 
 ```sh
-python -m evidence_test_workbench compile demo-output/contract.json --output build/my-cases --phase core
+python examples/revise_archive.py
+python -m evidence_test_workbench compile build/revised.json --output build/after
+python -m evidence_test_workbench compare demo-output/handoff.json build/after/handoff.json --output build/changes
 ```
 
-示例是虚构任务清单：筛选全部、进行中和已完成任务，以及归档任务。外部同步规则故意留空，用来展示系统怎样报告未知，而不是替产品猜规则。每次使用新的输出目录。
+打开 **`build/changes/changes.html`**。4 条用例中有 1 条预期改变，其 ID 不变。下游不能继续沿用旧的审核映射。只改变引用的原文也会提示重审。项目范围、阶段和待定项另外记录，这个比较不会推测两段话的含义是否相同。
 
-## 展示的工程能力
+![归档用例变更前后对照](docs/changes.png)
 
-- 用例关联需求声明与覆盖义务，方便回查“这个预期从哪里来”。
-- 行为路径与参数变体批量展开，保留稳定用例 ID。
-- 缺失预期、未确认声明、缺少准备方法均显式处理。
-- 模块核心能力与跨模块耦合分别管理，必要前置不能随意推迟。
-- 生成、评审和执行分开：生成结果始终是草稿，执行状态是“未执行”。
+## 改一条需求，观察结果
 
-Python 编译器接受结构化契约，**不直接把自然语言自动理解为正确需求**。契约需要人或上游 AI 阅读来源后编写；引用存在也不代表语义正确，还需要独立评审。
+把 `demo-output/contract.json` 另存为 `changed.json`，将 `CL-FILTER` 的 `semantic_status` 从 `confirmed` 改成 `proposal`。再次编译会保留归档用例，筛选规则缺少确认，依赖它的三条用例暂停生成。
 
-## 范围
+```sh
+python -m evidence_test_workbench compile changed.json --output build/revised
+```
 
-包含通用用例设计 Skill、编译核心、虚构案例、CLI、JSON/Markdown 导出、离线测试和 CI 配置。
+每次使用新输出目录，已有结果会保留。审阅页和 `cases.md` 适合人工审查，`cases.json` 和 `summary.json` 保存展开过程与统计，`handoff.json` 将用例、来源和缺口交给下游。
 
-原系统的需求池、来源采集、审批失效、执行历史保护、Excel、Jira、网页平台及整车执行没有包含在本次提取包中。演示通过不证明这些能力已完成本机验收，也不证明任何真实产品通过测试。
+## 追到一条真实失败的断言
 
-设计说明见 [docs/design.md](docs/design.md)，发布前事项见 [docs/publication.md](docs/publication.md)。作者已确认自有代码；本项目采用 [MIT 许可证](LICENSE)。
+R3 要求任务归档后同时满足两个条件，即从默认列表消失，并能在归档中查到。把 [Case to Automation](https://github.com/FLXOHVE/case-to-automation) 放在同级目录，在本仓库中运行下方命令。
+
+```sh
+python ../case-to-automation/tools/demo.py --handoff demo-output/handoff.json --output build/proof
+```
+
+打开 `build/proof/report.html`，沿着 `TASK-e62daab2a5e6f8a8` 查看只破坏第一个条件时的失败记录。演示使用配套的预审映射。修改预期后，即使用例 ID 没变，也需要重新审查对应关系。
+
+## 接入自己的需求
+
+人工或编码代理结合[用例设计 Skill](skills/evidence-case-design/SKILL.md)阅读需求，可以独立输出 Markdown。要用编译器，先按[结构化契约](evidence_test_workbench/data/task-list.contract.json)整理依据、操作与预期。编译器不调用模型，不批准用例，也不执行产品测试。需求原文是否充分、解释是否正确，仍需人工复核。
+
+```sh
+python -m unittest discover -s tests -v
+python tools/package_skill.py --output dist/evidence-case-design.zip
+```
+
+欢迎用最小虚构样例反馈漏掉的条件、预期与实际结果。请勿把真实客户需求提交到公开 issue。
+
+[设计边界](docs/design.md) · [发布范围](docs/publication.md) · [MIT 许可证](LICENSE)

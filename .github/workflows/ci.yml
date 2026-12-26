@@ -21,8 +21,23 @@ jobs:
           python-version: ${{ matrix.python }}
       - run: python -m unittest discover -s tests -v
       - run: python -m evidence_test_workbench demo --output demo-output
+      - run: python examples/revise_archive.py
+      - run: python -m evidence_test_workbench compile build/revised.json --output build/after
+      - run: python -m evidence_test_workbench compare demo-output/handoff.json build/after/handoff.json --output build/changes
       - run: python -m pip install .
       - run: evidence-test-workbench --help
       - name: Verify installed package data outside source checkout
         run: python -c "import pathlib, subprocess, sys, tempfile; temp = tempfile.TemporaryDirectory(); subprocess.run([sys.executable, '-m', 'evidence_test_workbench', 'demo', '--output', str(pathlib.Path(temp.name) / 'installed-demo')], cwd=temp.name, check=True); temp.cleanup()"
       - run: python tools/package_skill.py --output dist/evidence-case-design.zip
+      - name: Preserve the skill and fictional review
+        if: matrix.os == 'ubuntu-latest' && matrix.python == '3.13'
+        uses: actions/upload-artifact@v4
+        with:
+          name: evidence-test-workbench
+          path: |
+            dist/evidence-case-design.zip
+            demo-output/review.html
+            demo-output/handoff.json
+            build/changes/changes.html
+            build/changes/impact.json
+          if-no-files-found: error
